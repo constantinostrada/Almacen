@@ -1,0 +1,140 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Almacén — Prisma Schema
+//
+// Domain context:
+//   - The business runs multiple physical branches (sucursales).
+//   - Each branch holds its own stock of products, tracked per branch.
+//   - Stock movements (entries, exits, adjustments, transfers) are logged
+//     to provide a full audit trail.
+//   - Expenses are recorded per branch and classified by category.
+//
+// Note: This schema is an infrastructure concern. It mirrors the shape of
+// domain concepts but is NEVER imported by domain/application code directly.
+// Repository implementations translate Prisma rows ↔ domain entities.
+// ─────────────────────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Branch (Sucursal) ───────────────────────────────────────────────────────
+
+model Branch {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  address   String
+  phone     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products       Product[]
+  stockMovements StockMovement[]
+  expenses       Expense[]
+
+  @@map("branches")
+}
+
+// ─── Product ─────────────────────────────────────────────────────────────────
+
+model Product {
+  id          String   @id @default(cuid())
+  sku         String
+  name        String
+  description String   @default("")
+  price       Decimal  @db.Decimal(12, 2)
+  cost        Decimal  @default(0) @db.Decimal(12, 2)
+  stock       Int      @default(0)
+  minStock    Int      @default(0)
+  unit        String   @default("unit")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // A product belongs to a branch — stock is branch-scoped.
+  branchId String
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  stockMovements StockMovement[]
+
+  // Same SKU can exist in different branches, but must be unique within a branch.
+  @@unique([branchId, sku])
+  @@index([branchId])
+  @@index([sku])
+  @@map("products")
+}
+
+// ─── Stock Movement ──────────────────────────────────────────────────────────
+
+enum StockMovementType {
+  ENTRY // Ingreso de mercadería
+  EXIT // Salida / venta
+  ADJUSTMENT // Ajuste manual de inventario
+  TRANSFER // Traslado entre sucursales
+}
+
+model StockMovement {
+  id            String            @id @default(cuid())
+  type          StockMovementType
+  quantity      Int // Always positive — `type` defines direction.
+  previousStock Int
+  newStock      Int
+  reason        String?
+  reference     String? // e.g. invoice number, transfer id
+  createdAt     DateTime          @default(now())
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  branchId String
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([branchId])
+  @@index([createdAt])
+  @@map("stock_movements")
+}
+
+// ─── Expense Category ────────────────────────────────────────────────────────
+
+model ExpenseCategory {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String   @default("")
+  color       String   @default("#64748b") // Hex for UI hints
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  expenses Expense[]
+
+  @@map("expense_categories")
+}
+
+// ─── Expense ─────────────────────────────────────────────────────────────────
+
+model Expense {
+  id          String   @id @default(cuid())
+  amount      Decimal  @db.Decimal(12, 2)
+  description String
+  paidAt      DateTime @default(now())
+  reference   String? // invoice, receipt, voucher, etc.
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  branchId String
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  categoryId String
+  category   ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@index([branchId])
+  @@index([categoryId])
+  @@index([paidAt])
+  @@map("expenses")
+}
