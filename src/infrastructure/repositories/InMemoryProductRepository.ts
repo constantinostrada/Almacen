@@ -18,7 +18,7 @@ export class InMemoryProductRepository implements IProductRepository {
 
   async save(product: Product): Promise<void> {
     const skuConflict = [...this.store.values()].find(
-      (p) => p.sku === product.sku && !p.id.equals(product.id),
+      (p) => p.sku === product.sku && !p.id.equals(product.id) && !p.isDeleted,
     );
     if (skuConflict !== undefined) {
       throw new DomainException(
@@ -38,13 +38,16 @@ export class InMemoryProductRepository implements IProductRepository {
   }
 
   async findById(id: ProductId): Promise<Product | null> {
-    return this.store.get(id.value) ?? null;
+    const product = this.store.get(id.value) ?? null;
+    // Exclude soft-deleted products
+    if (product === null || product.isDeleted) return null;
+    return product;
   }
 
   async findBySku(sku: string): Promise<Product | null> {
     const normalised = sku.trim().toUpperCase();
     return (
-      [...this.store.values()].find((p) => p.sku === normalised) ?? null
+      [...this.store.values()].find((p) => p.sku === normalised && !p.isDeleted) ?? null
     );
   }
 
@@ -53,7 +56,8 @@ export class InMemoryProductRepository implements IProductRepository {
     limit?: number;
     offset?: number;
   }): Promise<Product[]> {
-    let products = [...this.store.values()];
+    // Exclude soft-deleted products
+    let products = [...this.store.values()].filter((p) => !p.isDeleted);
 
     // Note: InMemory implementation ignores categoryId — a real DB repo would
     // join on a product–category relationship table.
@@ -71,7 +75,8 @@ export class InMemoryProductRepository implements IProductRepository {
   }
 
   async count(_options?: { categoryId?: string }): Promise<number> {
-    return this.store.size;
+    // Exclude soft-deleted products
+    return [...this.store.values()].filter((p) => !p.isDeleted).length;
   }
 
   async delete(id: ProductId): Promise<void> {
@@ -81,5 +86,16 @@ export class InMemoryProductRepository implements IProductRepository {
       );
     }
     this.store.delete(id.value);
+  }
+
+  async softDelete(id: ProductId): Promise<void> {
+    const product = this.store.get(id.value);
+    if (product === undefined || product.isDeleted) {
+      throw new DomainException(
+        `Cannot soft-delete product "${id.value}": it does not exist.`,
+      );
+    }
+    product.softDelete();
+    // The product reference in the Map is mutated in place; no re-set needed.
   }
 }

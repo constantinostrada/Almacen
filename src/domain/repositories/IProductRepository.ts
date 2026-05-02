@@ -17,18 +17,37 @@ export interface IProductRepository {
   /** Overwrite an existing product's data. */
   update(product: Product): Promise<void>;
 
-  /** Find a product by its unique identifier. Returns null if not found. */
+  /**
+   * Find a product by its unique identifier.
+   * Returns null if not found **or** if the product has been soft-deleted.
+   */
   findById(id: ProductId): Promise<Product | null>;
 
-  /** Find a product by its SKU. Returns null if not found. */
+  /**
+   * Find a product by its SKU.
+   * Returns null if not found or if the product has been soft-deleted.
+   */
   findBySku(sku: string): Promise<Product | null>;
 
-  /** Return all products, optionally filtered by category. */
+  /**
+   * Return all non-deleted products, optionally filtered by category.
+   * Products with a non-null `deletedAt` are excluded.
+   */
   findAll(options?: { categoryId?: string; limit?: number; offset?: number }): Promise<Product[]>;
 
-  /** Count all products (for pagination). */
+  /**
+   * Count all non-deleted products (for pagination).
+   * Products with a non-null `deletedAt` are excluded.
+   */
   count(options?: { categoryId?: string }): Promise<number>;
 
   /** Permanently remove a product by its identifier. */
   delete(id: ProductId): Promise<void>;
+
+  /**
+   * Soft-delete a product by recording a `deletedAt` timestamp.
+   * Subsequent calls to `findById` / `findAll` will exclude this product.
+   * The product record is preserved in the store for audit purposes.
+   */
+  softDelete(id: ProductId): Promise<void>;
 }

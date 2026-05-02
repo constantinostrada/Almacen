@@ -12,6 +12,7 @@ export interface ProductProps {
   stock: StockQuantity;
   createdAt: Date;
   updatedAt: Date;
+  deletedAt: Date | null;
 }
 
 /**
@@ -30,6 +31,7 @@ export class Product {
   private _stock: StockQuantity;
   private _createdAt: Date;
   private _updatedAt: Date;
+  private _deletedAt: Date | null;
 
   private constructor(props: ProductProps) {
     this._id = props.id;
@@ -40,6 +42,7 @@ export class Product {
     this._stock = props.stock;
     this._createdAt = props.createdAt;
     this._updatedAt = props.updatedAt;
+    this._deletedAt = props.deletedAt;
   }
 
   // ─── Factory ─────────────────────────────────────────────────────────────────
@@ -65,6 +68,7 @@ export class Product {
       stock: props.stock ?? StockQuantity.zero(),
       createdAt: now,
       updatedAt: now,
+      deletedAt: null,
     });
   }
 
@@ -107,6 +111,14 @@ export class Product {
     return this._updatedAt;
   }
 
+  get deletedAt(): Date | null {
+    return this._deletedAt;
+  }
+
+  get isDeleted(): boolean {
+    return this._deletedAt !== null;
+  }
+
   // ─── Business Methods ─────────────────────────────────────────────────────────
 
   updateDetails(name: string, description: string): void {
@@ -138,6 +150,15 @@ export class Product {
 
   isLowStock(threshold: StockQuantity): boolean {
     return !this._stock.isGreaterThan(threshold);
+  }
+
+  /**
+   * Marks the product as deleted by recording the current timestamp.
+   * The product is NOT removed from the store — it is hidden from queries.
+   */
+  softDelete(): void {
+    this._deletedAt = new Date();
+    this._updatedAt = new Date();
   }
 
   equals(other: Product): boolean {

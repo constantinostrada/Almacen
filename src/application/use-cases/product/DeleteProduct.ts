@@ -9,7 +9,9 @@ export interface DeleteProductDto {
 /**
  * Use Case — DeleteProduct
  *
- * Removes a product from the warehouse. Throws if the product does not exist.
+ * Soft-deletes a product from the warehouse by recording a `deletedAt` timestamp.
+ * The product record is retained for audit purposes but hidden from all queries.
+ * Throws ProductNotFoundException if the product does not exist (or is already deleted).
  */
 export class DeleteProduct {
   constructor(private readonly productRepository: IProductRepository) {}
@@ -22,6 +24,6 @@ export class DeleteProduct {
       throw new ProductNotFoundException(dto.id);
     }
 
-    await this.productRepository.delete(productId);
+    await this.productRepository.softDelete(productId);
   }
 }
