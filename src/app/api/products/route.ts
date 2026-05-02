@@ -21,7 +21,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     const { searchParams } = req.nextUrl;
 
     const dto: ListProductsDto = {
-      categoryId: searchParams.get('categoryId') ?? undefined,
+      category: searchParams.get('category') ?? undefined,
       page: searchParams.has('page') ? Number(searchParams.get('page')) : undefined,
       pageSize: searchParams.has('pageSize') ? Number(searchParams.get('pageSize')) : undefined,
     };

@@ -1,5 +1,6 @@
 import type { Product } from '@/domain/entities/Product';
 import { DomainException } from '@/domain/exceptions/DomainException';
+import { SkuAlreadyExistsException } from '@/domain/exceptions/SkuAlreadyExistsException';
 import type { IProductRepository } from '@/domain/repositories/IProductRepository';
 import type { ProductId } from '@/domain/value-objects/ProductId';
 
@@ -10,8 +11,10 @@ import type { ProductId } from '@/domain/value-objects/ProductId';
  * Useful for local development, testing, and Next.js API routes
  * before a real database is wired in.
  *
- * Replace this with a real database adapter (e.g. PrismaProductRepository)
- * without changing any application or domain code.
+ * Enforces SKU uniqueness at the storage boundary — the analogue of a
+ * `UNIQUE (sku)` constraint in a relational DB. Replace this with a real
+ * database adapter (e.g. PrismaProductRepository) without changing any
+ * application or domain code.
  */
 export class InMemoryProductRepository implements IProductRepository {
   private readonly store = new Map<string, Product>();
@@ -21,9 +24,7 @@ export class InMemoryProductRepository implements IProductRepository {
       (p) => p.sku === product.sku && !p.id.equals(product.id),
     );
     if (skuConflict !== undefined) {
-      throw new DomainException(
-        `A product with SKU "${product.sku}" already exists in the repository.`,
-      );
+      throw new SkuAlreadyExistsException(product.sku);
     }
     this.store.set(product.id.value, product);
   }
@@ -34,6 +35,14 @@ export class InMemoryProductRepository implements IProductRepository {
         `Cannot update product "${product.id.value}": it does not exist.`,
       );
     }
+    // Defensive: preserve SKU uniqueness on update too, even though the
+    // current application layer does not permit SKU changes.
+    const skuConflict = [...this.store.values()].find(
+      (p) => p.sku === product.sku && !p.id.equals(product.id),
+    );
+    if (skuConflict !== undefined) {
+      throw new SkuAlreadyExistsException(product.sku);
+    }
     this.store.set(product.id.value, product);
   }
 
@@ -43,35 +52,39 @@ export class InMemoryProductRepository implements IProductRepository {
 
   async findBySku(sku: string): Promise<Product | null> {
     const normalised = sku.trim().toUpperCase();
-    return (
-      [...this.store.values()].find((p) => p.sku === normalised) ?? null
-    );
+    return [...this.store.values()].find((p) => p.sku === normalised) ?? null;
   }
 
   async findAll(options?: {
-    categoryId?: string;
+    category?: string;
     limit?: number;
     offset?: number;
   }): Promise<Product[]> {
     let products = [...this.store.values()];
 
-    // Note: InMemory implementation ignores categoryId — a real DB repo would
-    // join on a product–category relationship table.
-    if (options?.categoryId) {
-      // Placeholder: in a real implementation, filter by category association.
-      // For now, return all products.
+    if (options?.category !== undefined && options.category.trim().length > 0) {
+      const needle = options.category.trim().toLowerCase();
+      products = products.filter((p) => p.category.toLowerCase() === needle);
     }
+
+    // Stable ordering: newest first, then SKU for determinism.
+    products.sort((a, b) => {
+      const byDate = b.createdAt.getTime() - a.createdAt.getTime();
+      return byDate !== 0 ? byDate : a.sku.localeCompare(b.sku);
+    });
 
     const offset = options?.offset ?? 0;
     const limit = options?.limit ?? products.length;
 
-    products = products.slice(offset, offset + limit);
-
-    return products;
+    return products.slice(offset, offset + limit);
   }
 
-  async count(_options?: { categoryId?: string }): Promise<number> {
-    return this.store.size;
+  async count(options?: { category?: string }): Promise<number> {
+    if (options?.category === undefined || options.category.trim().length === 0) {
+      return this.store.size;
+    }
+    const needle = options.category.trim().toLowerCase();
+    return [...this.store.values()].filter((p) => p.category.toLowerCase() === needle).length;
   }
 
   async delete(id: ProductId): Promise<void> {

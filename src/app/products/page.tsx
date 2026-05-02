@@ -7,7 +7,7 @@
 import { makeListProducts } from '@/interfaces/http/container';
 
 interface ProductsPageProps {
-  searchParams: { page?: string; pageSize?: string };
+  searchParams: { page?: string; pageSize?: string; category?: string };
 }
 
 export const metadata = {
@@ -19,8 +19,9 @@ export default async function ProductsPage({
 }: ProductsPageProps): Promise<JSX.Element> {
   const page = searchParams.page ? Number(searchParams.page) : 1;
   const pageSize = searchParams.pageSize ? Number(searchParams.pageSize) : 20;
+  const category = searchParams.category;
 
-  const result = await makeListProducts().execute({ page, pageSize });
+  const result = await makeListProducts().execute({ page, pageSize, category });
 
   return (
     <div>
@@ -48,7 +49,7 @@ export default async function ProductsPage({
                 <tr>
                   <th>Name</th>
                   <th>SKU</th>
-                  <th>Price</th>
+                  <th>Category</th>
                   <th>Stock</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -63,9 +64,7 @@ export default async function ProductsPage({
                     <td>
                       <code>{product.sku}</code>
                     </td>
-                    <td>
-                      {(product.priceAmountInCents / 100).toFixed(2)} {product.priceCurrency}
-                    </td>
+                    <td>{product.category || '—'}</td>
                     <td>{product.stockQuantity}</td>
                     <td>
                       {product.stockQuantity <= 5 ? (

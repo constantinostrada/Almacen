@@ -30,7 +30,6 @@ export default async function ProductDetailPage({
     throw error;
   }
 
-  const price = (product.priceAmountInCents / 100).toFixed(2);
   const isLow = product.stockQuantity <= 5;
 
   return (
@@ -67,12 +66,10 @@ export default async function ProductDetailPage({
             <dd>
               <code>{product.sku}</code>
             </dd>
+            <dt style={{ fontWeight: 600, color: '#64748b' }}>Category</dt>
+            <dd>{product.category || '—'}</dd>
             <dt style={{ fontWeight: 600, color: '#64748b' }}>Description</dt>
             <dd>{product.description || '—'}</dd>
-            <dt style={{ fontWeight: 600, color: '#64748b' }}>Price</dt>
-            <dd>
-              {price} {product.priceCurrency}
-            </dd>
             <dt style={{ fontWeight: 600, color: '#64748b' }}>Created</dt>
             <dd>{new Date(product.createdAt).toLocaleDateString()}</dd>
             <dt style={{ fontWeight: 600, color: '#64748b' }}>Updated</dt>
@@ -106,7 +103,7 @@ export default async function ProductDetailPage({
             </div>
           </div>
           <p style={{ color: '#64748b', fontSize: '0.875rem' }}>
-            Use the REST API to adjust stock levels:
+            Unit cost is recorded per stock movement. Use the REST API to adjust stock levels:
           </p>
           <pre
             style={{

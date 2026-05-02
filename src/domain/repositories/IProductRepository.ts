@@ -9,9 +9,16 @@ import type { ProductId } from '../value-objects/ProductId';
  *
  * All methods are asynchronous to support both local (in-memory) and
  * remote (database) implementations transparently.
+ *
+ * Implementations MUST enforce SKU uniqueness at the storage level
+ * (e.g. via a unique index) and translate violations into a
+ * `SkuAlreadyExistsException`.
  */
 export interface IProductRepository {
-  /** Persist a new product. Throws if a product with the same SKU already exists. */
+  /**
+   * Persist a new product.
+   * Throws `SkuAlreadyExistsException` if another product already uses the same SKU.
+   */
   save(product: Product): Promise<void>;
 
   /** Overwrite an existing product's data. */
@@ -23,11 +30,11 @@ export interface IProductRepository {
   /** Find a product by its SKU. Returns null if not found. */
   findBySku(sku: string): Promise<Product | null>;
 
-  /** Return all products, optionally filtered by category. */
-  findAll(options?: { categoryId?: string; limit?: number; offset?: number }): Promise<Product[]>;
+  /** Return all products, optionally filtered by category (case-insensitive). */
+  findAll(options?: { category?: string; limit?: number; offset?: number }): Promise<Product[]>;
 
   /** Count all products (for pagination). */
-  count(options?: { categoryId?: string }): Promise<number>;
+  count(options?: { category?: string }): Promise<number>;
 
   /** Permanently remove a product by its identifier. */
   delete(id: ProductId): Promise<void>;

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 
 import { DomainException } from '@/domain/exceptions/DomainException';
 import { ProductNotFoundException } from '@/domain/exceptions/ProductNotFoundException';
+import { SkuAlreadyExistsException } from '@/domain/exceptions/SkuAlreadyExistsException';
+import { ValidationException } from '@/domain/exceptions/ValidationException';
 
 /**
  * Helper — apiResponse
@@ -21,6 +23,7 @@ export interface ApiErrorResponse {
   error: {
     code: string;
     message: string;
+    field?: string;
   };
 }
 
@@ -41,6 +44,26 @@ export function handleError(error: unknown): NextResponse<ApiErrorResponse> {
     return NextResponse.json(
       { success: false, error: { code: 'NOT_FOUND', message: error.message } },
       { status: 404 },
+    );
+  }
+
+  if (error instanceof SkuAlreadyExistsException) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: { code: 'SKU_ALREADY_EXISTS', message: error.message, field: 'sku' },
+      },
+      { status: 409 },
+    );
+  }
+
+  if (error instanceof ValidationException) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: error.message, field: error.field },
+      },
+      { status: 400 },
     );
   }
 

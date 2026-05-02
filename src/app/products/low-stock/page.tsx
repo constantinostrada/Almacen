@@ -49,8 +49,8 @@ export default async function LowStockPage({
                 <tr>
                   <th>Product</th>
                   <th>SKU</th>
+                  <th>Category</th>
                   <th>Stock</th>
-                  <th>Price</th>
                   <th></th>
                 </tr>
               </thead>
@@ -63,11 +63,9 @@ export default async function LowStockPage({
                     <td>
                       <code>{product.sku}</code>
                     </td>
+                    <td>{product.category || '—'}</td>
                     <td>
                       <span className="badge badge-warning">{product.stockQuantity} units</span>
-                    </td>
-                    <td>
-                      {(product.priceAmountInCents / 100).toFixed(2)} {product.priceCurrency}
                     </td>
                     <td>
                       <a href={`/products/${product.id}`}>View →</a>
