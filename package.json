@@ -11,6 +11,7 @@
     "format": "prettier --write 'src/**/*.{ts,tsx,json,md}'",
     "format:check": "prettier --check 'src/**/*.{ts,tsx,json,md}'",
     "type-check": "tsc --noEmit",
+    "test": "tsx --test src/application/use-cases/dashboard/GetBranchMonthlyExpenseSummary.test.ts src/app/page.test.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",

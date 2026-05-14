@@ -9,6 +9,7 @@
  * application or domain code.
  */
 
+import { GetBranchMonthlyExpenseSummary } from '@/application/use-cases/dashboard/GetBranchMonthlyExpenseSummary';
 import { AdjustStock } from '@/application/use-cases/product/AdjustStock';
 import { CreateProduct } from '@/application/use-cases/product/CreateProduct';
 import { DeleteProduct } from '@/application/use-cases/product/DeleteProduct';
@@ -17,7 +18,10 @@ import { GetProduct } from '@/application/use-cases/product/GetProduct';
 import { ListProducts } from '@/application/use-cases/product/ListProducts';
 import { UpdateProduct } from '@/application/use-cases/product/UpdateProduct';
 
+import { SystemClock } from './clock/SystemClock';
+import { InMemoryBranchRepository } from './repositories/InMemoryBranchRepository';
 import { InMemoryCategoryRepository } from './repositories/InMemoryCategoryRepository';
+import { InMemoryExpenseRepository } from './repositories/InMemoryExpenseRepository';
 import { InMemoryProductRepository } from './repositories/InMemoryProductRepository';
 
 // ─── Repository singletons ────────────────────────────────────────────────────
@@ -27,6 +31,9 @@ import { InMemoryProductRepository } from './repositories/InMemoryProductReposit
 
 const productRepository = new InMemoryProductRepository();
 const categoryRepository = new InMemoryCategoryRepository();
+const branchRepository = new InMemoryBranchRepository();
+const expenseRepository = new InMemoryExpenseRepository();
+const systemClock = new SystemClock();
 
 // ─── Use Case factories ───────────────────────────────────────────────────────
 
@@ -58,5 +65,9 @@ export function makeGetLowStockProducts(): GetLowStockProducts {
   return new GetLowStockProducts(productRepository);
 }
 
-// Expose for potential future use (e.g. category use cases)
-export { categoryRepository };
+export function makeGetBranchMonthlyExpenseSummary(): GetBranchMonthlyExpenseSummary {
+  return new GetBranchMonthlyExpenseSummary(branchRepository, expenseRepository, systemClock);
+}
+
+// Expose for potential future use (e.g. category use cases / expense write flows)
+export { categoryRepository, branchRepository, expenseRepository, systemClock };
