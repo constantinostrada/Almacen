@@ -1,68 +1,56 @@
 /**
  * Page — Home / Dashboard
  *
- * Server Component: renders the landing page with quick-action cards.
- * Data is fetched server-side via use cases through the interfaces container.
+ * Server Component. Renders one card per active branch with the total of
+ * its expenses for the current calendar month. `force-dynamic` disables
+ * Next.js static caching so every request runs the use case and reads
+ * fresh data from the repository.
  */
 
-import { makeGetLowStockProducts, makeListProducts } from '@/interfaces/http/container';
+import { makeGetBranchMonthlyExpenseSummary } from '@/interfaces/http/container';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export default async function HomePage(): Promise<JSX.Element> {
-  const [inventory, lowStock] = await Promise.all([
-    makeListProducts().execute({ pageSize: 1 }),
-    makeGetLowStockProducts().execute({}),
-  ]);
+  const summaries = await makeGetBranchMonthlyExpenseSummary().execute();
+  const monthLabel = new Date().toLocaleDateString('es-AR', {
+    month: 'long',
+    year: 'numeric',
+  });
 
   return (
     <div>
-      <section className="hero">
-        <h1>📦 Almacen</h1>
-        <p>Warehouse inventory management — simple, fast, and reliable.</p>
-        <div className="hero-actions">
-          <a href="/products" className="btn btn-primary">
-            View All Products
-          </a>
-          <a
-            href="/products/new"
-            className="btn"
-            style={{ background: '#e2e8f0', color: '#1e293b' }}
-          >
-            + Add Product
-          </a>
-        </div>
+      <section className="page-header">
+        <h1>Dashboard — Gastos del mes</h1>
+        <span style={{ color: '#64748b', textTransform: 'capitalize' }}>{monthLabel}</span>
       </section>
 
-      <div className="stats-grid">
-        <div className="stat-card">
-          <div className="stat-label">Total Products</div>
-          <div className="stat-value">{inventory.total}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Low Stock Alerts</div>
-          <div
-            className="stat-value"
-            style={{ color: lowStock.length > 0 ? '#f59e0b' : '#22c55e' }}
-          >
-            {lowStock.length}
-          </div>
-        </div>
+      <div className="stats-grid" data-testid="branch-cards">
+        {summaries.map((s) => (
+          <article key={s.branchId} className="stat-card" data-testid="branch-card">
+            <div className="stat-label" data-testid="branch-name">
+              {s.branchName}
+            </div>
+            <div className="stat-value" data-testid="branch-total">
+              {formatMoney(s.totalCents, s.currency)}
+            </div>
+          </article>
+        ))}
       </div>
-
-      {lowStock.length > 0 && (
-        <div className="card" style={{ borderLeft: '4px solid #f59e0b' }}>
-          <h2 style={{ marginBottom: '1rem', fontSize: '1.1rem' }}>⚠️ Low Stock Products</h2>
-          <ul
-            style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}
-          >
-            {lowStock.map((p) => (
-              <li key={p.id} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <a href={`/products/${p.id}`}>{p.name}</a>
-                <span className="badge badge-warning">{p.stockQuantity} units</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   );
+}
+
+function formatMoney(cents: number, currency: string): string {
+  const amount = cents / 100;
+  try {
+    return new Intl.NumberFormat('es-AR', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `${amount.toFixed(2)} ${currency}`;
+  }
 }

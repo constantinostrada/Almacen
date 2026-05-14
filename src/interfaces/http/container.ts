@@ -13,6 +13,7 @@ export {
   makeAdjustStock,
   makeCreateProduct,
   makeDeleteProduct,
+  makeGetBranchMonthlyExpenseSummary,
   makeGetLowStockProducts,
   makeGetProduct,
   makeListProducts,
